@@ -101,10 +101,9 @@ td.z{color:#c3cad6}
   <nav class="vnav">
     <button class="tab adm on" data-tab="collab">Collaborateurs</button>
     <button class="tab" data-tab="plan">Planning</button>
-    <button class="tab adm" data-tab="recap">Récap</button>
-    <button class="tab" data-tab="off">Récap OFF</button>
+    <button class="tab" data-tab="recap">Récap</button>
     <button class="tab" data-tab="recup">Récup</button>
-    <button class="tab" data-tab="pc">PC portables</button>
+    <button class="tab adm" data-tab="pc">PC portables</button>
     <button class="tab adm" data-tab="hist">Historique</button>
     <button class="tab adm" data-tab="comptes">Comptes</button>
   </nav>
@@ -222,11 +221,10 @@ td.z{color:#c3cad6}
   <div class="card" id="planCard">
     <div class="row"><h2 style="margin:0 auto 0 0">Planning</h2><button class="sec sm" id="fullBtn">Agrandir le planning</button></div>
     <div class="row" id="fullNav">
-      <button class="sec sm adm" data-go="recap">Récap</button>
-      <button class="sec sm" data-go="off">Récap OFF</button>
+      <button class="sec sm" data-go="recap">Récap</button>
       <button class="sec sm" data-go="recup">Récup</button>
       <button class="sec sm adm" data-go="hist">Historique</button>
-      <button class="sec sm" data-go="pc">PC portables</button>
+      <button class="sec sm adm" data-go="pc">PC portables</button>
     </div>
     <div class="row legend" id="legend"></div>
     <div class="row"><label>Du <input type="date" id="expDu"></label><label>Au <input type="date" id="expAu"></label><span class="msg">Vide = mois entier</span></div>
@@ -254,14 +252,6 @@ td.z{color:#c3cad6}
   <div class="card">
     <h2>Récap par jour et par shift</h2>
     <div id="recapCards"></div>
-  </div>
-</section>
-
-<section class="pane" data-pane="off">
-  <div class="card">
-    <h2>Récap des OFF par jour de la semaine</h2>
-    <div class="msg" id="offInfo"></div>
-    <div class="scroll"><table><thead><tr><th>Jour</th><th>Administratif</th><th>Rotation</th><th>Total</th></tr></thead><tbody id="offBody"></tbody></table></div>
   </div>
 </section>
 
@@ -1142,7 +1132,7 @@ $("csList").addEventListener("click",ev=>{
 });
 function refreshAll(){ renderCustomShifts();
   if(typeof syncRecapMonth==="function") syncRecapMonth();
-  renderKpis(); renderNameFilters(); renderEmps(); renderLeaves(); renderHolidays(); renderFiltRecap(); renderPlan(); renderRecap(); renderOff(); renderRecup(); renderValid(); renderHist(); renderPC();
+  renderKpis(); renderNameFilters(); renderEmps(); renderLeaves(); renderHolidays(); renderFiltRecap(); renderPlan(); renderRecap(); renderRecup(); renderValid(); renderHist(); renderPC();
   schedSave();
 }
 function generate(){
