@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Planning des chargés d'assistance</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+:root{--navy:#1F3864;--navy2:#2E5597;--bg:#f4f6fb;--card:#fff;--line:#e2e7f0;--grid:#c9d1de;--mut:#667085;--ink:#1c2330;--ok:#067647;--err:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);font-size:14px;background:var(--bg)}
+#login{display:flex;min-height:100vh;align-items:center;justify-content:center}
+.lcard{width:360px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+.lcard h1{font-size:17px;color:var(--navy);margin:0 0 14px}
+.lcard label{display:block;margin:10px 0;color:var(--mut);font-size:12px}
+.lcard input{display:block;width:100%;margin-top:4px}
+header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+nav{display:flex;gap:6px;margin-left:auto}
+.tab{background:transparent;color:#cfd8ea;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;font-weight:500}
+.tab.on,.tab:hover{background:var(--navy2);color:#fff}
+.who{display:flex;align-items:center;gap:8px;font-size:12px;color:#cfd8ea}
+main{padding:20px 24px}
+.pane{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:22px;color:var(--navy)}
+.kpi span{color:var(--mut);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;color:var(--navy);margin:0 0 10px}
+.msg{color:var(--mut);font-size:12px;margin:4px 0}
+.ok{color:var(--ok)}.err{color:var(--err)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+input,select,textarea,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+select{cursor:pointer}
+textarea{width:100%;min-height:80px;font-family:Consolas,monospace;font-size:12px}
+button{background:var(--navy);color:#fff;border-color:var(--navy);cursor:pointer}
+button.sec{background:#fff;color:var(--navy)}
+button.sm{padding:4px 9px;font-size:12px}
+button.del{background:#fff;color:var(--err);border-color:#f3b4ae;padding:4px 8px}
+button.big{padding:10px 18px;font-weight:600}
+.scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:10px;background:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--grid);padding:5px 7px;text-align:center;white-space:nowrap}
+th{background:var(--navy);color:#fff;font-weight:600;position:sticky;top:0}
+td.nm{text-align:left;font-weight:600;background:#f8faff}
+td.chips{text-align:left}
+td.z{color:#c3cad6}
+.monthbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:16px}
+.banner{background:#fee4e2;color:#b42318;border:1px solid #f3b4ae;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:600}
+.planfull{position:fixed;inset:0;z-index:100;margin:0;border-radius:0;overflow:auto;background:#fff;padding:14px 18px}
+.planfull .planscroll{max-height:calc(100vh - 190px)}
+#fullNav{display:none;gap:6px;flex-wrap:wrap}
+.planfull #fullNav{display:flex}
+.planscroll{position:sticky;top:0;z-index:6;max-height:calc(100vh - 12px);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+#planTbl .stk1{position:sticky;left:0;z-index:2;min-width:170px;max-width:170px;text-align:left;background:#f8faff}
+#planTbl .stk2{position:sticky;left:170px;z-index:2;min-width:110px;max-width:110px;background:#fff;font-size:12px;white-space:normal}
+#planTbl th.stk1,#planTbl th.stk2{z-index:5;background:var(--navy)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.dcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.dh2{font-weight:600;color:var(--navy);margin-bottom:4px}
+.dpres{color:var(--mut);font-size:12px;margin-bottom:8px}
+.rcw{display:flex;flex-wrap:wrap;gap:6px}
+.rc{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.badge.admin{background:#E4F4E8;color:#1e5a1e}.badge.rot{background:#E3EEFA;color:#1f3f66}.badge.night{background:#E6E9F2;color:#2b2b6b}
+.chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin:1px;font-size:12px;cursor:pointer}
+.chip.on{background:#FFC000;border-color:#e0a800}
+.chip input{padding:0;margin:0}
+.legend span{display:inline-block;padding:3px 8px;margin:2px;border-radius:4px;font-size:12px;border:1px solid var(--grid)}
+.cs{width:100%;min-width:110px;font-size:12px;padding:3px}
+.hol{font-weight:400;font-size:10px;opacity:.9;white-space:normal}
+.shell{display:flex;min-height:100vh}
+.side{width:220px;flex-shrink:0;background:var(--navy);padding:14px 12px}
+.side.off{display:none}
+.vnav{display:flex;flex-direction:column;gap:6px}
+.vnav .tab{text-align:left;width:100%}
+.content{flex:1;min-width:0}
+#tip{display:none;position:fixed;background:#fff;border:1px solid var(--navy);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);z-index:200;pointer-events:none}
+#tip table th,#tip table td{border:none;padding:2px 4px;background:none;color:inherit;position:static}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="lcard">
+    <h1>Planning des chargés d'assistance</h1>
+    <form id="loginForm">
+      <label>Adresse e-mail<input id="lEmail" type="email" required></label>
+      <label>Mot de passe<input id="lPwd" type="password" required></label>
+      <div class="row"><button class="big" type="submit">Se connecter</button></div>
+      <div id="lMsg" class="msg err"></div>
+    </form>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+<div class="shell">
+<aside class="side" id="side">
+  <nav class="vnav">
+    <button class="tab adm on" data-tab="collab">Collaborateurs</button>
+    <button class="tab" data-tab="plan">Planning</button>
+    <button class="tab adm" data-tab="recap">Récap</button>
+    <button class="tab" data-tab="off">Récap OFF</button>
+    <button class="tab" data-tab="recup">Récup</button>
+    <button class="tab" data-tab="pc">PC portables</button>
+    <button class="tab adm" data-tab="hist">Historique</button>
+    <button class="tab adm" data-tab="comptes">Comptes</button>
+  </nav>
+</aside>
+<div class="content">
+<header>
+  <button class="sec sm" id="toggleSide" title="Afficher ou réduire le menu">☰</button>
+  <h1>Planning des chargés d'assistance</h1>
+  <div class="who"><span id="who"></span><span id="saveMsg"></span><button class="sec sm" id="logout">Se déconnecter</button></div>
+</header>
+<main>
+<div id="banner" class="banner" style="display:none"></div>
+<div class="monthbar">
+  <label>Mois <select id="mois">
+    <option value="1" selected>Janvier</option><option value="2">Février</option><option value="3">Mars</option><option value="4">Avril</option>
+    <option value="5">Mai</option><option value="6">Juin</option><option value="7">Juillet</option><option value="8">Août</option>
+    <option value="9">Septembre</option><option value="10">Octobre</option><option value="11">Novembre</option><option value="12">Décembre</option>
+  </select></label>
+  <label>Année <select id="annee"><option>2026</option><option selected>2027</option><option>2028</option><option>2029</option><option>2030</option></select></label>
+  <span class="msg">Ce mois est utilisé par le Planning, le Récap et le Récap OFF.</span>
+</div>
+
+<section class="pane" data-pane="collab">
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card adm-only">
+    <h2>Shifts personnalisés</h2>
+    <div class="msg">Ajoutez un code de shift (par exemple 09H-17H). Il devient disponible dans la liste de chaque case, dans la légende et dans la Récap, pour tous les mois.</div>
+    <div class="row">
+      <input id="csCode" placeholder="Ex. 09H-17H" style="min-width:180px">
+      <input type="color" id="csColor" value="#D9EAD3">
+      <button class="sec" id="csAdd">Ajouter le shift</button>
+      <span id="csMsg" class="msg"></span>
+    </div>
+    <div class="row" id="csList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Injecter l'effectif</h2>
+    <div class="msg">Importez la feuille 12-2026 (fichier Excel) ou collez le bloc copié. D7 à D31 : rotation. D37 à D50 : administratif fixe 08H30-17H. D55 à D60 : night.</div>
+    <div class="row"><input type="file" id="xlsFile" accept=".xlsx,.xls,.csv"></div>
+    <textarea id="paste" placeholder="Ou coller ici le bloc copié depuis 12-2026"></textarea>
+    <div class="row"><button id="importBtn">Injecter l'effectif</button><span id="importMsg" class="msg"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>Filtrer par jours OFF</h2>
+    <div class="row" id="filtDays"></div>
+    <div class="row">
+      <label>Afficher ceux qui ont OFF <select id="filtMode"><option value="any">au moins un des jours cochés</option><option value="all">tous les jours cochés</option></select></label>
+      <button class="sec" id="filtReset">Réinitialiser</button>
+    </div>
+    <div class="msg" id="filtRecap"></div>
+  </div>
+
+  <div class="card">
+    <h2>Collaborateurs</h2>
+    <div class="row">
+      <input id="newName" placeholder="Nom du collaborateur" style="min-width:240px">
+      <select id="newShift"></select>
+      <button class="sec" id="addEmp">Ajouter</button>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Nom <span data-nfopen="emp" style="cursor:pointer;user-select:none">▾</span></th><th>Équipe</th><th>Shift</th><th>Jours OFF</th><th></th></tr></thead><tbody id="empBody"></tbody></table></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="plan">
+  <div class="card adm-only">
+    <h2>Validation</h2>
+    <div class="row">
+      <div id="validInfo" class="msg" style="width:100%"></div>
+      <label class="adm-only">Du <input type="date" id="vDu"></label>
+      <label class="adm-only">Au <input type="date" id="vAu"></label>
+      <button class="adm-only" id="validBtn">Valider la période</button>
+      <span id="validMsg" class="msg"></span>
+    </div>
+    <div class="msg">Chaque période validée enregistre les modifications de ses jours dans l'onglet Historique. Les jours hors période ne sont pas consignés.</div>
+  </div>
+
+
+  <div class="card adm-only">
+    <h2>Génération</h2>
+    <div class="row">
+      <button class="big" id="genBtn">Générer le planning du mois affiché</button>
+      <span id="genMsg" class="msg"></span>
+    </div>
+  </div>
+
+  <div class="card adm-only">
+    <h2>Jours fériés</h2>
+    <div class="msg">Un jour férié met les administratifs en « Férié ». La rotation et le night gardent leur planning habituel.</div>
+    <div class="row adm-only">
+      <label>Date <input id="hDate" type="date"></label>
+      <input id="hLabel" placeholder="Libellé, par exemple Muharram" style="min-width:240px">
+      <button id="addHol">Ajouter le férié</button>
+      <span id="hMsg" class="msg"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Libellé</th><th></th></tr></thead><tbody id="holBody"></tbody></table></div>
+  </div>
+
+  <div class="card adm-only" id="leavesCard">
+    <h2>Congés, récupérations et absences</h2>
+    <div class="msg">Ajoutez-les avant de générer. Une fois le planning généré, chaque ajout le met à jour tout de suite.</div>
+    <div class="row">
+      <select id="lvEmp" style="min-width:200px"></select>
+      <label>Du <input id="lvStart" type="date"></label>
+      <label>Au <input id="lvEnd" type="date"></label>
+      <select id="lvType"><option>Congé</option><option>Récup</option><option>Absent</option><option>Maladie</option></select>
+      <button id="addLv">Ajouter</button>
+      <span id="lvMsg" class="msg"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Nom</th><th>Du</th><th>Au</th><th>Type</th><th></th></tr></thead><tbody id="lvBody"></tbody></table></div>
+  </div>
+
+  <div class="card" id="planCard">
+    <div class="row"><h2 style="margin:0 auto 0 0">Planning</h2><button class="sec sm" id="fullBtn">Agrandir le planning</button></div>
+    <div class="row" id="fullNav">
+      <button class="sec sm adm" data-go="recap">Récap</button>
+      <button class="sec sm" data-go="off">Récap OFF</button>
+      <button class="sec sm" data-go="recup">Récup</button>
+      <button class="sec sm adm" data-go="hist">Historique</button>
+      <button class="sec sm" data-go="pc">PC portables</button>
+    </div>
+    <div class="row legend" id="legend"></div>
+    <div class="row"><label>Du <input type="date" id="expDu"></label><label>Au <input type="date" id="expAu"></label><span class="msg">Vide = mois entier</span></div>
+    <div class="row"><button class="sec" id="exportBtn">Exporter vers Excel</button><span id="exportMsg" class="msg"></span></div>
+    <div class="row adm-only">
+      <input id="pAddName" placeholder="Nom du collaborateur" style="min-width:220px">
+      <select id="pAddShift"></select>
+      <button class="sec" id="pAdd">Ajouter au planning</button>
+      <select id="pDelSel" style="min-width:200px"></select>
+      <button class="del" id="pDel">Retirer du planning</button>
+      <span id="pMsg" class="msg"></span>
+    </div>
+    <div class="scroll planscroll"><table id="planTbl"></table></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="recap">
+  <div class="card">
+    <h2>Filtrer par jour</h2>
+    <div class="row">
+      <label>Jour <select id="rJour"></select></label>
+    </div>
+    <div class="msg">Le mois se choisit dans la barre en haut de la page.</div>
+  </div>
+  <div class="card">
+    <h2>Récap par jour et par shift</h2>
+    <div id="recapCards"></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="off">
+  <div class="card">
+    <h2>Récap des OFF par jour de la semaine</h2>
+    <div class="msg" id="offInfo"></div>
+    <div class="scroll"><table><thead><tr><th>Jour</th><th>Administratif</th><th>Rotation</th><th>Total</th></tr></thead><tbody id="offBody"></tbody></table></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="recup">
+  <div class="card">
+    <h2>Récupérations des jours fériés</h2>
+    <div class="msg" id="recupInfo"></div>
+    <div class="scroll"><table><thead><tr><th>Collaborateur</th><th>Équipe</th><th>Récup acquis</th><th>Détail : jours travaillés pendant un férié</th><th>Récup pris</th><th>Solde</th></tr></thead><tbody id="recupBody"></tbody></table></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="pc">
+  <div class="card">
+    <h2>Suivi des PC portables</h2>
+    <div class="kpis" id="pcKpis"></div>
+    <div class="row adm-only"><label>Nombre total de PC <input type="number" id="pcTotal" min="0" style="width:100px"></label></div>
+  </div>
+
+  <div class="card adm-only">
+    <h2>Affecter un PC</h2>
+    <div class="row">
+      <label>PC <select id="pcSel"></select></label>
+      <label>Collaborateur <select id="pcEmp" style="min-width:220px"></select></label>
+      <label>Du <input type="date" id="pcDu"></label>
+      <label>Prévu jusqu'au <input type="date" id="pcAu"></label>
+      <button id="pcAdd">Affecter</button>
+      <span id="pcMsg" class="msg"></span>
+    </div>
+    <div class="msg">Un PC est disponible tant qu'il n'est pas affecté. Cliquez sur « Restitué » quand il revient ; il peut alors être affecté à quelqu'un d'autre.</div>
+  </div>
+
+  <div class="card">
+    <h2>Affectations</h2>
+    <div class="scroll"><table><thead><tr><th>PC</th><th>Collaborateur</th><th>Du</th><th>Prévu jusqu'au</th><th>Restitué le</th><th>Statut</th><th></th></tr></thead><tbody id="pcBody"></tbody></table></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="hist">
+  <div class="card">
+    <h2>Historique des modifications après validation</h2>
+    <div class="row">
+      <label>Mois <input type="month" id="hMonth"></label>
+      <label>Collaborateur <select id="hEmp"></select></label>
+      <label>Avant <select id="hAvant"></select></label>
+      <label>Après <select id="hApres"></select></label>
+      <label>Type <select id="hType"></select></label>
+      <button class="sec" id="histExport">Exporter le mois vers Excel</button>
+      <span id="histMsg" class="msg"></span>
+    </div>
+    <div class="msg" id="histInfo"></div>
+    <div class="scroll"><table id="histTbl"></table></div>
+  </div>
+</section>
+
+<section class="pane" data-pane="comptes">
+  <div class="card">
+    <h2>Publier une nouvelle version</h2>
+    <div class="msg">Choisissez le fichier HTML reçu. Il remplace la page en ligne ; le lien reste le même.</div>
+    <div class="row">
+      <input type="file" id="pubFile" accept=".html,text/html">
+      <button id="pubBtn">Publier</button>
+      <span id="pubMsg" class="msg"></span>
+    </div>
+    <div class="msg" id="pubLink"></div>
+  </div>
+
+  <div class="card">
+    <h2>Créer un compte</h2>
+    <div class="msg">Le compte permet de se connecter au planning. Cochez « administrateur » pour les personnes qui modifient ; les autres ne pourront que consulter.</div>
+    <form id="createForm" class="row">
+      <input id="cMail" type="email" placeholder="Adresse e-mail" required style="min-width:260px">
+      <input id="cPwd" type="password" placeholder="Mot de passe (8 caractères minimum)" required style="min-width:240px">
+      <label class="msg"><input type="checkbox" id="cAdm"> administrateur</label>
+      <button type="submit">Créer le compte</button>
+    </form>
+    <div class="msg" id="cMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Comptes</h2>
+    <div class="scroll"><table><thead><tr><th>Adresse e-mail</th><th>Rôle</th><th>Mot de passe</th><th></th></tr></thead><tbody id="userBody"></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Sauvegarde et restauration</h2>
+    <div class="msg">La sauvegarde contient tous les mois, l'historique et les PC. La restauration remplace tout le planning ; une copie de l'état actuel est téléchargée automatiquement avant.</div>
+    <div class="row"><button class="sec" id="bkDown">Télécharger une sauvegarde</button></div>
+    <div class="row"><input type="file" id="bkFile" accept=".json,application/json"><button id="bkRestore">Restaurer</button><span id="bkMsg" class="msg"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>Mon mot de passe</h2>
+    <div class="row">
+      <input id="myPwd" type="password" placeholder="Nouveau mot de passe (8 caractères minimum)" style="min-width:280px">
+      <button class="sec" id="myPwdBtn">Changer mon mot de passe</button>
+      <span id="myMsg" class="msg"></span>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+</div>
+</div>
+<div id="tip"></div>
+<div id="nfPanel" style="display:none;position:absolute;z-index:20;background:#fff;border:1px solid var(--navy);border-radius:8px;padding:8px 10px;max-height:380px;overflow:auto;box-shadow:0 2px 10px rgba(0,0,0,.15);min-width:280px"></div>
+
+<script>
+const SB_URL="https://icixfywuqvhjdphwochv.supabase.co";
+const SB_KEY="sb_publishable_A21H66nJSUAzL2L_NMhckg_s6Dr7ocI";
+const FN_URL=SB_URL+"/functions/v1/planning-comptes";
+const sb=supabase.createClient(SB_URL,SB_KEY);
+
+const MOIS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+const JOURS=["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
+const SHIFT_COL={"07H-15H":"#E3EEFA","13H-21H":"#FCEBDD","08H30-17H":"#E4F4E8","10H-18H":"#E4F4E8","14H-22H":"#FFF4D6","21H-07H":"#E6E9F2"};
+const LEAVE_COL={"OFF":"#FFC000","Congé":"#C9E7F5","Récup":"#E8F8D8","Absent":"#F9D6D5","Maladie":"#F9D6D5","Férié":"#E6DDF5"};
+const CELL_OPTS=["07H-15H","08H30-17H","10H-18H","13H-21H","14H-22H","21H-07H","OFF","Férié","Congé","Récup","Absent","Maladie","07H-15H (TT)","08H30-17H (TT)","10H-18H (TT)","13H-21H (TT)","14H-22H (TT)","21H-07H (TT)"];
+const SHIFT_OPTS=[["08H30-17H","Administratif 08H30-17H"],["21H-07H","Night 21H-07H"],["07H-15H / 13H-21H","Rotation 07H-15H / 13H-21H"],["07H-15H / 21H-07H","Rotation 07H-15H / 21H-07H"]];
+const KIND_LBL={admin:"Administratif",rot:"Rotation",night:"Night"};
+const BASE_CELL_OPTS=CELL_OPTS.slice();
+let customShifts=[];   /* shifts ajoutés par l'admin : [{code,color}] — communs à tous les mois */
+const LEGEND=[["07H-15H","#E3EEFA"],["13H-21H","#FCEBDD"],["08H30-17H / 10H-18H","#E4F4E8"],["14H-22H","#FFF4D6"],["21H-07H","#E6E9F2"],["OFF","#FFC000"],["Férié","#E6DDF5"],["Congé","#C9E7F5"],["Récup","#E8F8D8"],["Absent / Maladie","#F9D6D5"],["Télétravail (TT)","#F1E8FA"]];
+
+let emps=[], leaves=[], generated=false, blockOf={}, ovr={}, filt={days:[],mode:"any"};
+let validations=[], holidays=[], history=[];   /* périodes validées du mois affiché : [{du,au,date,par}] */
+let months={}, curKey=null;
+let pc={total:17,affect:[]};   /* PC portables : nombre total et affectations (partagés, non liés à un mois) */
+let pcEdit=null;   /* ligne PC en cours de modification (affichage seulement) */
+let loadOk=false;   /* vrai seulement si le planning a bien été chargé : sinon rien n'est enregistré */
+let nameSel=[];   /* filtre d'affichage par nom (vide = tous) ; affichage seulement, non enregistré */
+let isAdmin=false, ready=false, loading=false, saveTimer=null, pollTimer=null, userEmail="", users=[];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad=n=>(n<10?"0":"")+n;
+const iso=(y,m,d)=>y+"-"+pad(m)+"-"+pad(d);
+const mon=()=>+$("mois").value;
+const yr=()=>+$("annee").value;
+const blocks=()=>({days:new Date(yr(),mon(),0).getDate()});
+const shiftsOf=e=>e.shifts.split("/").map(s=>s.trim()).filter(Boolean);
+const kindOf=sh=>sh==="21H-07H"?"night":(sh.indexOf("/")>=0?"rot":"admin");
+const ovk=(n,d)=>n+"|"+yr()+"-"+mon()+"-"+d;
+const cellColor=v=>/\(TT\)$/.test(v)?"#F1E8FA":(SHIFT_COL[v]||LEAVE_COL[v]||"#fff");
+const fmtDT=s=>s?new Date(s).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):"";
+const fmtD=s=>{ const [y,m,d]=s.split("-"); return d+"/"+m+"/"+y; };
+
+/* ---------- Sauvegarde partagée ---------- */
+/* Un planning par mois : chaque mois garde ses propres collaborateurs, congés, fériés, modifications et validation. */
+function monthKey(y,m){ return y+"-"+pad(m); }
+function stash(){ if(curKey) months[curKey]={emps:emps,leaves:leaves,holidays:holidays,ovr:ovr,generated:generated,validations:validations}; }
+function load(k){
+  curKey=k;
+  const rec=months[k];
+  if(rec){
+    emps=rec.emps||[]; leaves=rec.leaves||[]; holidays=rec.holidays||[]; ovr=rec.ovr||{}; generated=!!rec.generated;
+    /* Ancien format : une seule validation pour tout le mois, convertie en période couvrant le mois. */
+    const y=+k.slice(0,4), m=+k.slice(5,7);
+    validations=rec.validations||(rec.validation?[{du:k+"-01",au:iso(y,m,new Date(y,m,0).getDate()),date:rec.validation.date,par:rec.validation.par}]:[]);
+    return;
+  }
+  /* Nouveau mois : on reprend la liste des collaborateurs du dernier mois connu, sans rien d'autre. */
+  const prev=Object.keys(months).filter(x=>x<k).sort().pop();
+  emps=prev?JSON.parse(JSON.stringify(months[prev].emps||[])):[];
+  leaves=[]; holidays=[]; ovr={}; generated=false; validations=[];
+}
+function switchTo(k){ if(k===curKey) return; stash(); load(k); }
+function snapshot(){ stash(); return {months:months,curKey:curKey,history:history,pc:pc,customShifts:customShifts}; }
+function setSaveMsg(t,err){ $("saveMsg").textContent=t; $("saveMsg").style.color=err?"#fecaca":"#cfd8ea"; }
+function applySnapshot(s){
+  loading=true;
+  if(s.months) months=s.months;
+  else if(s.emps){ months={[monthKey(s.annee||yr(),s.mois||mon())]:{emps:s.emps,leaves:s.leaves||[],holidays:s.holidays||[],ovr:s.ovr||{},generated:!!s.generated,validation:s.validation||null}}; }
+  else months={};
+  history=s.history||[];
+  pc=s.pc||{total:17,affect:[]};
+  customShifts=s.customShifts||[]; applyCustom();
+  /* Pendant la consultation, on garde le mois choisi à l'écran. */
+  const k=ready?monthKey(yr(),mon()):(s.curKey||monthKey(s.annee||yr(),s.mois||mon()));
+  if(!ready){ $("annee").value=String(+k.slice(0,4)); $("mois").value=String(+k.slice(5,7)); }
+  curKey=null;
+  load(k);
+  refreshAll();
+  loading=false;
+}
+function showBanner(t){ const b=$("banner"); b.textContent=t||""; b.style.display=t?"block":"none"; }
+async function loadState(){
+  const {data,error}=await sb.from("planning_etat").select("donnees").eq("id","principal").maybeSingle();
+  if(error||!data||!data.donnees){
+    loadOk=false;
+    showBanner("Chargement impossible"+(error?" : "+error.message:" : aucune donnée reçue")+". Les modifications sont bloquées pour ne pas écraser le planning. Rechargez la page.");
+    return;
+  }
+  loadOk=true; showBanner("");
+  if(data.donnees.months||data.donnees.emps) applySnapshot(data.donnees);
+}
+function schedSave(){
+  if(!isAdmin||!ready||loading) return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveState,500);
+}
+async function saveState(){
+  if(!loadOk) return;
+  const {error}=await sb.from("planning_etat").update({donnees:snapshot(),modifie_le:new Date().toISOString(),modifie_par:userEmail}).eq("id","principal");
+  if(error){ setSaveMsg("Enregistrement impossible",true); showBanner("Enregistrement impossible : "+error.message+". Vos dernières modifications ne sont pas sauvegardées."); }
+  else { setSaveMsg("Enregistré à "+new Date().toLocaleTimeString("fr-FR"),false); showBanner(""); }
+}
+/* ---------- Sauvegarde et restauration (administrateurs) ---------- */
+function telechargerSauvegarde(){
+  stash();
+  const txt=JSON.stringify({version:2,date:new Date().toISOString(),donnees:snapshot()},null,2);
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));
+  a.download="sauvegarde_planning_"+todayISO()+".json";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- Connexion ---------- */
+async function start(session){
+  userEmail=(session.user.email||"").toLowerCase();
+  $("who").textContent=userEmail;
+  const {data:adm}=await sb.rpc("planning_est_editeur");
+  isAdmin=!!adm;
+  document.querySelectorAll(".adm").forEach(el=>{ el.style.display=isAdmin?"":"none"; });
+  document.querySelectorAll(".adm-only").forEach(el=>{ el.style.display=isAdmin?"":"none"; });
+  $("login").style.display="none";
+  $("app").style.display="block";
+  await loadState();
+  ready=loadOk;
+  if(!curKey) load(monthKey(yr(),mon()));
+  showTab(isAdmin?"collab":"plan");
+  if(isAdmin) loadUsers();
+  else pollTimer=setInterval(loadState,30000);
+}
+$("loginForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  $("lMsg").textContent="";
+  const {data,error}=await sb.auth.signInWithPassword({email:$("lEmail").value.trim(),password:$("lPwd").value});
+  if(error||!data.session){ $("lMsg").textContent="Connexion impossible : "+(error?error.message:"aucune session reçue"); return; }
+  $("lPwd").value="";
+  await start(data.session);
+});
+$("logout").addEventListener("click",async()=>{ await sb.auth.signOut(); location.reload(); });
+(async()=>{
+  const {data}=await sb.auth.getSession();
+  if(data&&data.session) await start(data.session);
+})();
+
+/* ---------- Onglets ---------- */
+function showTab(t){
+  document.querySelectorAll(".pane").forEach(p=>{ p.style.display=p.dataset.pane===t?"block":"none"; });
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+
+/* ---------- Comptes (administrateurs) ---------- */
+async function fnCall(action,payload){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(FN_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,"apikey":SB_KEY},body:JSON.stringify(Object.assign({action:action},payload||{}))});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||("Erreur "+r.status));
+  return j;
+}
+async function loadUsers(){
+  try{ const j=await fnCall("list"); users=j.users||[]; renderUsers(); }
+  catch(e){ $("cMsg").className="msg err"; $("cMsg").textContent=e.message; }
+}
+function renderUsers(){
+  $("userBody").innerHTML=users.map(u=>
+    '<tr><td class="nm">'+esc(u.email||"")+'</td>'+
+    '<td><span class="badge '+(u.admin?"admin":"night")+'">'+(u.admin?"Administrateur":"Consultation")+'</span></td>'+
+    '<td><div class="row" style="margin:0;justify-content:center"><input type="password" placeholder="Nouveau mot de passe" data-pw="'+esc(u.id)+'" style="width:190px"><button class="sec sm" data-chg="'+esc(u.id)+'">Changer</button></div></td>'+
+    '<td><button class="sec sm" data-adm="'+esc(u.id)+'" data-mail="'+esc(u.email||"")+'" data-on="'+(u.admin?"0":"1")+'">'+(u.admin?"Retirer administrateur":"Rendre administrateur")+'</button> '+
+    '<button class="del" data-del="'+esc(u.id)+'" data-mail="'+esc(u.email||"")+'">Supprimer</button></td></tr>'
+  ).join("")||'<tr><td colspan="4" class="msg">Aucun compte.</td></tr>';
+}
+$("createForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  $("cMsg").className="msg"; $("cMsg").textContent="Création…";
+  try{
+    await fnCall("create",{email:$("cMail").value.trim(),password:$("cPwd").value,admin:$("cAdm").checked});
+    $("cMsg").className="msg ok"; $("cMsg").textContent="Compte créé.";
+    $("cMail").value=""; $("cPwd").value=""; $("cAdm").checked=false;
+    loadUsers();
+  }catch(e){ $("cMsg").className="msg err"; $("cMsg").textContent=e.message; }
+});
+$("userBody").addEventListener("click",async ev=>{
+  const t=ev.target;
+  try{
+    if(t.dataset.chg!==undefined){
+      const pwd=document.querySelector('input[data-pw="'+t.dataset.chg+'"]').value;
+      await fnCall("password",{id:t.dataset.chg,password:pwd});
+      $("cMsg").className="msg ok"; $("cMsg").textContent="Mot de passe modifié.";
+      document.querySelector('input[data-pw="'+t.dataset.chg+'"]').value="";
+    }
+    if(t.dataset.adm!==undefined){
+      await fnCall("set_admin",{email:t.dataset.mail,admin:t.dataset.on==="1"});
+      loadUsers();
+    }
+    if(t.dataset.del!==undefined){
+      if(!confirm("Supprimer le compte "+t.dataset.mail+" ?")) return;
+      await fnCall("delete",{id:t.dataset.del});
+      loadUsers();
+    }
+  }catch(e){ $("cMsg").className="msg err"; $("cMsg").textContent=e.message; }
+});
+/* Agrandir le planning : le tableau occupe toute la fenêtre (menu et en-tête masqués). */
+function setPlanFull(on){
+  $("planCard").classList.toggle("planfull",on);
+  $("fullBtn").textContent=on?"Réduire le planning":"Agrandir le planning";
+}
+$("fullBtn").addEventListener("click",()=>setPlanFull(!$("planCard").classList.contains("planfull")));
+document.addEventListener("keydown",ev=>{ if(ev.key==="Escape") setPlanFull(false); });
+$("bkDown").addEventListener("click",()=>{ if(isAdmin) telechargerSauvegarde(); });
+$("bkRestore").addEventListener("click",async()=>{
+  const msg=(c,t)=>{ $("bkMsg").className="msg "+c; $("bkMsg").textContent=t; };
+  if(!isAdmin){ msg("err","Réservé aux administrateurs."); return; }
+  const f=$("bkFile").files[0];
+  if(!f){ msg("err","Choisissez d'abord un fichier de sauvegarde."); return; }
+  let j;
+  try{ j=JSON.parse(await f.text()); }catch(e){ msg("err","Fichier illisible."); return; }
+  const d=j.donnees||j;
+  if(!d||(!d.months&&!d.emps)){ msg("err","Ce fichier n'est pas une sauvegarde du planning."); return; }
+  if(!confirm("La restauration remplace TOUT le planning actuel (tous les mois, l'historique et les PC). Continuer ?")) return;
+  telechargerSauvegarde();
+  applySnapshot(d);
+  schedSave();
+  msg("ok","Sauvegarde restaurée. Enregistrement en cours.");
+});
+$("myPwdBtn").addEventListener("click",async()=>{
+  const pwd=$("myPwd").value;
+  if(pwd.length<8){ $("myMsg").className="msg err"; $("myMsg").textContent="8 caractères minimum."; return; }
+  const {error}=await sb.auth.updateUser({password:pwd});
+  $("myMsg").className="msg "+(error?"err":"ok");
+  $("myMsg").textContent=error?error.message:"Mot de passe modifié.";
+  if(!error) $("myPwd").value="";
+});
+
+/* ---------- Publication de la page (administrateurs) ---------- */
+const PAGE_URL=SB_URL+"/storage/v1/object/public/planning/index.html";
+/* Lien stable à envoyer aux équipes : il redirige vers la dernière version à chaque ouverture. */
+const LAUNCH_URL=SB_URL+"/storage/v1/object/public/planning/lancer.html";
+$("pubBtn").addEventListener("click",async()=>{
+  const f=$("pubFile").files[0];
+  const msg=(c,t)=>{ $("pubMsg").className="msg "+c; $("pubMsg").textContent=t; };
+  if(!isAdmin){ msg("err","Réservé aux administrateurs."); return; }
+  if(!f){ msg("err","Choisissez d'abord le fichier HTML."); return; }
+  const txt=await f.text();
+  if(txt.indexOf("Planning des chargés d'assistance")<0||txt.indexOf("planning_etat")<0){ msg("err","Ce fichier n'est pas la page du planning."); return; }
+  msg("","Publication en cours…");
+  const blob=new Blob([txt],{type:"text/html;charset=utf-8"});
+  const {error}=await sb.storage.from("planning").upload("index.html",blob,{contentType:"text/html;charset=utf-8",upsert:true,cacheControl:"0"});
+  if(error){ msg("err","Publication impossible : "+error.message); return; }
+  /* Le lanceur est réécrit à chaque publication : il pointe vers index.html avec un numéro unique, donc pas de version en cache. */
+  const lanceur=new Blob(['<!doctype html><meta charset="utf-8"><title>Planning des chargés</title><script>location.replace("index.html?v="+Date.now());<\/script>'],{type:"text/html;charset=utf-8"});
+  const {error:errL}=await sb.storage.from("planning").upload("lancer.html",lanceur,{contentType:"text/html;charset=utf-8",upsert:true,cacheControl:"0"});
+  msg("ok","Page publiée."+(errL?" (lanceur non mis à jour : "+errL.message+")":""));
+  $("pubLink").innerHTML='Lien à envoyer aux équipes (toujours la dernière version) : <a href="'+LAUNCH_URL+'" target="_blank" rel="noopener">'+LAUNCH_URL+'</a>';
+});
+
+/* ---------- Historique : enregistrement des modifications après validation ---------- */
+function grid(){
+  const m={}; const {days}=blocks();
+  emps.forEach(e=>{ for(let d=1;d<=days;d++) m[e.name+"|"+d]=valueFor(e,d); });
+  return m;
+}
+const TYPE_OF=v=>/\(TT\)$/.test(v)?"Télétravail":(v==="Absent"||v==="Maladie")?"Absence":v==="Congé"?"Congé":v==="Récup"?"Récupération":v==="Férié"?"Férié":v==="OFF"?"Repos":"Changement de shift";
+/* Un jour est consigné seulement s'il appartient à une période validée. */
+const inValidated=key=>validations.some(v=>key>=v.du&&key<=v.au);
+/* Enveloppe toute modification du planning : chaque valeur modifiée d'un jour validé est consignée. */
+function withLog(mut){
+  const track=!!generated;
+  const before=track?grid():null;
+  mut();
+  if(!track) return;
+  const after=grid(); const now=new Date().toISOString(); const {days}=blocks();
+  emps.forEach(e=>{
+    for(let d=1;d<=days;d++){
+      const k=e.name+"|"+d;
+      if(before[k]!==undefined && before[k]!==after[k] && inValidated(iso(yr(),mon(),d))){
+        history.push({jour:iso(yr(),mon(),d),emp:e.name,avant:before[k],apres:after[k],type:TYPE_OF(after[k]),par:userEmail,quand:now});
+      }
+    }
+  });
+}
+function holidayMap(){ const m={}; holidays.forEach(h=>{ m[h.date]=h.label; }); return m; }
+
+/* ---------- Validation ---------- */
+function renderValid(){
+  const first=yr()+"-"+pad(mon())+"-01", last=iso(yr(),mon(),new Date(yr(),mon(),0).getDate());
+  if(!$("vDu").value||$("vDu").value<first||$("vDu").value>last) $("vDu").value=first;
+  if(!$("vAu").value||$("vAu").value<first||$("vAu").value>last) $("vAu").value=last;
+  const list=validations.map((v,i)=>'<li>Du <b>'+fmtD(v.du)+'</b> au <b>'+fmtD(v.au)+'</b> : validé le '+fmtDT(v.date)+' par '+esc(v.par)+(isAdmin?' <button class="del" data-vd="'+i+'">Retirer</button>':'')+'</li>').join("");
+  $("validInfo").innerHTML=list?'<ul style="margin:4px 0 0 18px;padding:0">'+list+'</ul>':'Aucune période validée pour ce mois.';
+  $("validBtn").textContent="Valider la période";
+}
+function validerPlanning(){
+  if(!generated){ $("validMsg").className="msg err"; $("validMsg").textContent="Générez d'abord le planning."; return; }
+  const du=$("vDu").value, au=$("vAu").value;
+  const first=yr()+"-"+pad(mon())+"-01", last=iso(yr(),mon(),new Date(yr(),mon(),0).getDate());
+  if(!du||!au||au<du){ $("validMsg").className="msg err"; $("validMsg").textContent="Choisissez une période valide : la fin doit être après le début."; return; }
+  if(du<first||au>last){ $("validMsg").className="msg err"; $("validMsg").textContent="La période doit être dans le mois affiché."; return; }
+  validations.push({du:du,au:au,date:new Date().toISOString(),par:userEmail});
+  $("validMsg").className="msg ok";
+  $("validMsg").textContent="Période validée : du "+fmtD(du)+" au "+fmtD(au)+".";
+  refreshAll();
+}
+
+/* ---------- Historique : affichage et export ---------- */
+function renderHist(){
+  const sel=$("hMonth");
+  if(!sel.value) sel.value=yr()+"-"+pad(mon());
+  const ym=sel.value;
+  const monthRows=history.filter(h=>h.jour.slice(0,7)===ym);
+  fillSelect("hEmp","Tous les collaborateurs",[...new Set(monthRows.map(h=>h.emp))].sort());
+  fillSelect("hAvant","Avant : toutes",[...new Set(monthRows.map(h=>h.avant))].sort());
+  fillSelect("hApres","Après : toutes",[...new Set(monthRows.map(h=>h.apres))].sort());
+  fillSelect("hType","Type : tous",[...new Set(monthRows.map(h=>h.type))].sort());
+  const rows=histRows();
+  $("histInfo").textContent=rows.length+" modification(s) affichée(s) sur "+monthRows.length+" pour ce mois.";
+  $("histTbl").innerHTML='<thead><tr><th>Date concernée</th><th>Collaborateur</th><th>Avant</th><th>Après</th><th>Type</th><th>Modifié par</th><th>Modifié le</th></tr></thead><tbody>'+
+    (rows.length?rows.map(h=>'<tr><td>'+fmtD(h.jour)+'</td><td class="nm">'+esc(h.emp)+'</td><td>'+esc(h.avant)+'</td><td style="background:'+cellColor(h.apres)+'">'+esc(h.apres)+'</td><td>'+esc(h.type)+'</td><td>'+esc(h.par)+'</td><td>'+fmtDT(h.quand)+'</td></tr>').join("")
+    :'<tr><td colspan="7" class="msg" style="padding:14px">Aucune modification enregistrée pour ce mois.</td></tr>')+'</tbody>';
+}
+/* Filtres de l'historique : mois, collaborateur, valeur avant, valeur après, type. Vide = tous. */
+function histRows(){
+  const ym=$("hMonth").value;
+  const emp=$("hEmp").value, av=$("hAvant").value, ap=$("hApres").value, ty=$("hType").value;
+  return history
+    .filter(h=>h.jour.slice(0,7)===ym && (!emp||h.emp===emp) && (!av||h.avant===av) && (!ap||h.apres===ap) && (!ty||h.type===ty))
+    .sort((a,b)=>a.jour<b.jour?-1:a.jour>b.jour?1:(a.quand<b.quand?-1:1));
+}
+function fillSelect(id,label,values){
+  const cur=$(id).value;
+  $(id).innerHTML='<option value="">'+label+'</option>'+values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  $(id).value=values.indexOf(cur)>=0?cur:"";
+}
+function exportHist(){
+  const ym=$("hMonth").value;
+  const rows=histRows().map(h=>({"Date concernée":fmtD(h.jour),"Collaborateur":h.emp,"Avant":h.avant,"Après":h.apres,"Type":h.type,"Modifié par":h.par,"Modifié le":fmtDT(h.quand)}));
+  if(!rows.length){ $("histMsg").className="msg err"; $("histMsg").textContent="Rien à exporter pour ce mois."; return; }
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws["!cols"]=[{wch:14},{wch:30},{wch:16},{wch:16},{wch:20},{wch:30},{wch:18}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Historique");
+  const data=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([data],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download="historique_"+ym+".xlsx";
+  document.body.appendChild(a); a.click(); a.remove();
+  $("histMsg").className="msg ok"; $("histMsg").textContent="Fichier téléchargé.";
+}
+
+/* ---------- Import ---------- */
+function parsePaste(txt){
+  const out={};
+  txt.split(/\r?\n/).forEach(line=>{
+    const c=line.split("\t");
+    const name=(c[0]||"").trim();
+    if(!name||/^(employ|garçons|filles|night|shift|total|contrôle|récap|rapport)/i.test(name)) return;
+    const vals=c.slice(1,17).map(x=>x.trim());
+    if(vals.length<16||vals.some(v=>v.indexOf("/")>=0)||vals.filter(v=>v!=="").length<8) return;
+    const up=vals.map(v=>v.toUpperCase());
+    const isNight=up.map(v=>/^21H/.test(v));
+    const forced=blockOf[name]||"";
+    let kind, shifts, phase=0;
+    if(forced==="admin"){ kind="admin"; shifts="08H30-17H"; }
+    else if(forced==="rot"||(!forced&&up.some(v=>v.indexOf("07H")===0))){ kind="rot"; shifts="07H-15H / 13H-21H"; }
+    else if(forced==="night"||(!forced&&isNight.some(x=>x))){
+      kind="night"; shifts="21H-07H";
+      let best=-1;
+      for(let k=0;k<4;k++){
+        let sc=0;
+        isNight.forEach((n,i)=>{ if(n===(((i+k)%4)<2)) sc++; });
+        if(sc>best){ best=sc; phase=k; }
+      }
+    } else { kind="admin"; shifts="08H30-17H"; }
+    const off=[];
+    if(kind!=="night"){
+      const occ=[0,0,0,0,0,0,0], offc=[0,0,0,0,0,0,0];
+      up.forEach((v,k)=>{ const wd=(3+k)%7; occ[wd]++; if(v==="OFF") offc[wd]++; });
+      for(let w=0;w<7;w++) if(occ[w]&&offc[w]*2>=occ[w]) off.push(w);
+    }
+    out[name]={shifts:shifts,kind:kind,phase:phase,off:off};
+  });
+  return out;
+}
+function importFile(ev){
+  const f=ev.target.files[0];
+  if(!f) return;
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+      const sh=wb.SheetNames.indexOf("12-2026")>=0?"12-2026":wb.SheetNames[0];
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,range:"D6:T60",defval:""});
+      blockOf={};
+      rows.forEach((r,i)=>{
+        const nm=String(r[0]||"").trim(); const sr=i+6;
+        if(!nm) return;
+        blockOf[nm]=(sr>=7&&sr<=31)?"rot":((sr>=37&&sr<=50)?"admin":((sr>=55&&sr<=60)?"night":""));
+      });
+      $("paste").value=rows.map(r=>[r[0]].concat(r.slice(1,17)).map(x=>String(x)).join("\t")).join("\n");
+      importPaste();
+      $("importMsg").textContent="Feuille « "+sh+" » lue. "+$("importMsg").textContent;
+    }catch(err){ $("importMsg").className="msg err"; $("importMsg").textContent="Lecture impossible : "+err.message; }
+  };
+  rd.readAsArrayBuffer(f);
+}
+/* Valeur d'une cellule du fichier 12-2026, ramenée aux libellés du planning. */
+function normSheet(v){
+  const s=String(v==null?"":v).trim();
+  if(!s) return "";
+  const u=s.toUpperCase().replace(/\s+/g," ");
+  const tt=/\(TT\)|\bTT\b/.test(u);
+  const base=u.replace(/\(?\bTT\b\)?/g,"").replace(/[()]/g,"").trim();
+  let out;
+  if(/^OFF/.test(base)) out="OFF";
+  else if(/CONG/.test(base)) out="Congé";
+  else if(/R[ÉE]CUP/.test(base)) out="Récup";
+  else if(/ABSENT/.test(base)) out="Absent";
+  else if(/MALADIE/.test(base)) out="Maladie";
+  else {
+    const known=CELL_OPTS.filter(x=>!/\(TT\)/.test(x)&&["OFF","Congé","Récup","Absent","Maladie","Férié"].indexOf(x)<0);
+    const hit=known.find(k=>k.toUpperCase()===base.replace(/\s/g,""));
+    out=hit||s.replace(/\s+/g," ");
+  }
+  if(tt && !/\(TT\)$/.test(out) && out!=="OFF") out=out+" (TT)";
+  return out;
+}
+/* L'import concerne toujours le planning 12-2026 (jours 16 à 31) : on se place sur ce mois,
+   puis chaque cellule du fichier devient la valeur exacte du planning. */
+function importPaste(){
+  const txt=$("paste").value;
+  const parsed=parsePaste(txt);
+  const names=Object.keys(parsed);
+  if(!names.length){ $("importMsg").className="msg err"; $("importMsg").textContent="Aucune ligne de collaborateur reconnue."; return; }
+  $("mois").value="12"; $("annee").value="2026";
+  switchTo("2026-12");
+  const sheetVals={};
+  txt.split(/\r?\n/).forEach(line=>{
+    const c=line.split("\t");
+    const nm=(c[0]||"").trim();
+    if(!parsed[nm]) return;
+    for(let k=0;k<16;k++){ const v=normSheet(c[k+1]||""); if(v) sheetVals[nm+"|2026-12-"+(16+k)]=v; }
+  });
+  withLog(()=>{
+    const kept=emps.filter(e=>!parsed[e.name]);
+    const fresh=names.map(n=>({name:n,shifts:parsed[n].shifts,kind:parsed[n].kind,phase:parsed[n].phase,off:parsed[n].off.slice()}));
+    emps=fresh.concat(kept);
+    Object.keys(sheetVals).forEach(k=>{ ovr[k]=sheetVals[k]; });
+    generated=true;
+  });
+  $("importMsg").className="msg ok";
+  $("importMsg").textContent=names.length+" collaborateur(s) injecté(s).";
+  refreshAll();
+}
+
+/* ---------- Collaborateurs ---------- */
+function addEmp(){
+  const n=$("newName").value.trim();
+  if(!n||emps.some(e=>e.name===n)) return;
+  const sh=$("newShift").value;
+  withLog(()=>{ emps.push({name:n,shifts:sh,kind:kindOf(sh),phase:0,off:[]}); });
+  $("newName").value="";
+  refreshAll();
+}
+function shiftSelect(i,cur){
+  const opts=SHIFT_OPTS.slice();
+  if(!opts.some(o=>o[0]===cur)) opts.push([cur,cur]);
+  return '<select data-s="'+i+'"'+(isAdmin?'':' disabled')+'>'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>').join("")+'</select>';
+}
+function matchFilter(e){
+  if(!filt.days.length) return true;
+  if(e.kind==="night") return false;
+  const hits=filt.days.filter(w=>e.off.indexOf(w)>=0).length;
+  return filt.mode==="all"?hits===filt.days.length:hits>0;
+}
+function renderFiltRecap(){
+  const hit=emps.filter(matchFilter);
+  const c={admin:0,rot:0,night:0};
+  hit.forEach(e=>{ c[e.kind]=(c[e.kind]||0)+1; });
+  $("filtRecap").textContent=filt.days.length
+    ? hit.length+" collaborateur(s) correspondent. Administratifs : "+c.admin+" · Rotation : "+c.rot+". Les équipes night sont exclues de ce filtre."
+    : emps.length+" collaborateur(s) au total.";
+}
+function renderKpis(){
+  const c={admin:0,rot:0,night:0};
+  emps.forEach(e=>{ c[e.kind]=(c[e.kind]||0)+1; });
+  $("kpis").innerHTML=[["Collaborateurs",emps.length],["Administratifs",c.admin],["Rotation",c.rot],["Night",c.night],["Congés saisis",leaves.length]]
+    .map(k=>'<div class="kpi"><b>'+k[1]+'</b><span>'+k[0]+'</span></div>').join("");
+}
+function renderEmps(){
+  const shown=emps.map((e,i)=>({e:e,i:i})).filter(x=>matchFilter(x.e)&&inNameSel(x.e));
+  $("empBody").innerHTML=shown.length?shown.map(({e,i})=>{
+    const days=e.kind==="night"
+      ? '<span class="msg">Cycle 2 nuits / 2 repos</span>'
+      : JOURS.map((j,w)=>{ const on=e.off.indexOf(w)>=0; return '<label class="chip'+(on?' on':'')+'"><input type="checkbox" data-i="'+i+'" data-w="'+w+'"'+(on?' checked':'')+(isAdmin?'':' disabled')+'>'+j+'</label>'; }).join("");
+    return '<tr><td class="nm">'+esc(e.name)+'</td>'+
+      '<td><span class="badge '+e.kind+'">'+KIND_LBL[e.kind]+'</span></td>'+
+      '<td>'+shiftSelect(i,e.shifts)+'</td>'+
+      '<td class="chips">'+days+'</td>'+
+      '<td>'+(isAdmin?'<button class="del" data-d="'+i+'">Supprimer</button>':'')+'</td></tr>';
+  }).join(""):'<tr><td colspan="5" class="msg" style="padding:14px">'+(emps.length?'Aucun collaborateur ne correspond au filtre.':'Aucun collaborateur. Injectez le planning 12-2026 ou ajoutez-en un.')+'</td></tr>';
+  $("lvEmp").innerHTML=emps.map(e=>'<option>'+esc(e.name)+'</option>').join("");
+}
+function renderLeaves(){
+  $("lvBody").innerHTML=leaves.map((l,i)=>
+    '<tr><td class="nm">'+esc(l.emp)+'</td><td>'+l.start+'</td><td>'+l.end+'</td><td>'+esc(l.type)+'</td>'+
+    '<td><button class="del" data-l="'+i+'">Supprimer</button></td></tr>').join("")
+    ||'<tr><td colspan="5" class="msg" style="padding:14px">Aucun congé ni récupération.</td></tr>';
+}
+function renderHolidays(){
+  const list=holidays.map((h,i)=>({h:h,i:i})).sort((a,b)=>a.h.date<b.h.date?-1:1);
+  $("holBody").innerHTML=list.map(({h,i})=>'<tr><td class="nm">'+fmtD(h.date)+'</td><td>'+esc(h.label)+'</td><td>'+(isAdmin?'<button class="del" data-hd="'+i+'">Supprimer</button>':'')+'</td></tr>').join("")
+    ||'<tr><td colspan="3" class="msg" style="padding:14px">Aucun jour férié saisi.</td></tr>';
+}
+
+/* ---------- Calcul du planning ---------- */
+function valueFor(e,d){
+  const forced=ovr[ovk(e.name,d)];
+  if(forced!==undefined) return forced;
+  const y=yr(),m=mon(),key=iso(y,m,d);
+  const lv=leaves.find(l=>l.emp===e.name&&key>=l.start&&key<=l.end);
+  if(lv) return lv.type;
+  if(e.kind==="night"){
+    const n=Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,31))/864e5);
+    const pos=(((15+n+(e.phase||0))%4)+4)%4;
+    return pos<2?"21H-07H":"OFF";
+  }
+  if(e.kind==="admin"&&holidays.some(h=>h.date===key)) return "Férié";
+  if(e.off.indexOf(new Date(y,m-1,d).getDay())>=0) return "OFF";
+  const list=shiftsOf(e);
+  if(!list.length) return "?";
+  if(list.length===1) return list[0];
+  const pos=emps.filter(x=>x.kind==="rot").indexOf(e);
+  const week=Math.floor((d-1)/7)+(pos<0?0:pos);
+  return list[week%list.length];
+}
+function cellOpts(v,ov){
+  const list=CELL_OPTS.slice();
+  if(list.indexOf(v)<0) list.unshift(v);
+  return (ov?'<option value="">↺ auto</option>':'')+list.map(o=>'<option value="'+esc(o)+'"'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join("");
+}
+function renderPlan(){
+  $("pDelSel").innerHTML=emps.map(e=>'<option>'+esc(e.name)+'</option>').join("");
+  if(!generated){ $("planTbl").innerHTML='<tbody><tr><td class="msg" style="padding:14px">Aucun planning généré'+(isAdmin?' : générez-le depuis cet onglet.':' pour le moment.')+'</td></tr></tbody>'; return; }
+  const {days}=blocks();
+  const hol=holidayMap();
+  let head='<tr><th class="stk1">Nom <span data-nfopen="plan" style="cursor:pointer;user-select:none">▾</span></th><th class="stk2">Shift</th>';
+  for(let d=1;d<=days;d++){
+    const key=iso(yr(),mon(),d);
+    head+='<th class="dh" data-d="'+d+'">'+JOURS[new Date(yr(),mon()-1,d).getDay()]+' '+pad(d)+'/'+pad(mon())+(hol[key]?'<div class="hol">'+esc(hol[key])+'</div>':'')+'</th>';
+  }
+  head+='</tr>';
+  let body="";
+  emps.filter(inNameSel).forEach(e=>{
+    body+='<tr><td class="nm stk1">'+esc(e.name)+'</td><td class="stk2">'+esc(e.kind==="night"?"21H-07H":e.shifts)+'</td>';
+    for(let d=1;d<=days;d++){
+      const v=valueFor(e,d);
+      const ov=ovr[ovk(e.name,d)]!==undefined;
+      body+='<td style="background:'+cellColor(v)+(ov?';box-shadow:inset 0 0 0 2px #1F3864':'')+'"><select class="cs" data-e="'+esc(e.name)+'" data-k="'+d+'" style="background:transparent;border:none"'+(isAdmin?'':' disabled')+'>'+cellOpts(v,ov)+'</select></td>';
+    }
+    body+='</tr>';
+  });
+  $("planTbl").innerHTML='<thead>'+head+'</thead><tbody>'+(body||'<tr><td>Aucun collaborateur.</td></tr>')+'</tbody>';
+}
+function dayRecap(d){
+  const cnt={};
+  emps.forEach(e=>{ const v=valueFor(e,d); cnt[v]=(cnt[v]||0)+1; });
+  return cnt;
+}
+function renderRecap(){
+  if(!generated){ $("recapCards").innerHTML='<div class="msg" style="padding:14px">Aucun planning généré pour ce mois.</div>'; return; }
+  const {days}=blocks();
+  const per=[];
+  for(let d=1;d<=days;d++) per.push({d:d,cnt:dayRecap(d)});
+  const shiftCols=[];
+  per.forEach(x=>Object.keys(x.cnt).forEach(k=>{
+    if(["OFF","Congé","Récup","Absent","Maladie","?"].indexOf(k)<0 && shiftCols.indexOf(k)<0) shiftCols.push(k);
+  }));
+  shiftCols.sort((a,b)=>CELL_OPTS.indexOf(a)-CELL_OPTS.indexOf(b));
+  const cols=shiftCols.concat(["Présents","OFF","Férié","Congé","Récup","Absent / Maladie"]);
+  const tot=cols.map(()=>0);
+  let rows="";
+  per.forEach(x=>{
+    const sc=shiftCols.map(s=>x.cnt[s]||0);
+    const pres=sc.reduce((a,b)=>a+b,0);
+    const cells=sc.concat([pres,x.cnt["OFF"]||0,x.cnt["Férié"]||0,x.cnt["Congé"]||0,x.cnt["Récup"]||0,(x.cnt["Absent"]||0)+(x.cnt["Maladie"]||0)]);
+    cells.forEach((n,i)=>{ tot[i]+=n; });
+    rows+='<tr><td class="nm">'+JOURS[new Date(yr(),mon()-1,x.d).getDay()]+' '+pad(x.d)+'/'+pad(mon())+'</td>'+cells.map(n=>n?'<td><b>'+n+'</b></td>':'<td class="z">–</td>').join("")+'</tr>';
+  });
+  rows+='<tr><td class="nm">Total du mois (cumul des jours)</td>'+tot.map(n=>'<td><b>'+n+'</b></td>').join("")+'</tr>';
+  /* Affichage par carte : une carte par jour, seulement les valeurs non nulles. */
+  const ordered=k=>{ const i=CELL_OPTS.indexOf(k); return i<0?999:i; };
+  const chip=(k,n)=>'<span class="rc" style="background:'+cellColor(k)+'">'+esc(k)+' <b>'+n+'</b></span>';
+  const monthTot=cols.map((c,i)=>({c:c,n:tot[i]})).filter(x=>x.n>0);
+  const monthHtml='<div class="card"><h2>Total du mois (cumul des jours)</h2><div class="rcw">'+monthTot.map(x=>chip(x.c,x.n)).join("")+'</div></div>';
+  const hols=holidayMap();
+  const shown=recapDay?per.filter(x=>x.d===recapDay):per;
+  const dayCards=shown.map(x=>{
+    const ks=Object.keys(x.cnt).filter(k=>x.cnt[k]>0).sort((a,b)=>ordered(a)-ordered(b));
+    const pres=ks.filter(k=>["OFF","Congé","Récup","Absent","Maladie","?"].indexOf(k)<0).reduce((s,k)=>s+x.cnt[k],0);
+    const h=hols[iso(yr(),mon(),x.d)];
+    return '<div class="dcard"><div class="dh2">'+JOURS[new Date(yr(),mon()-1,x.d).getDay()]+' '+pad(x.d)+'/'+pad(mon())+(h?' <span class="msg">· '+esc(h)+'</span>':'')+'</div>'+
+      '<div class="dpres">Présents : <b>'+pres+'</b></div><div class="rcw">'+ks.map(k=>chip(k,x.cnt[k])).join("")+'</div></div>';
+  }).join("");
+  $("recapCards").innerHTML=(emps.length?(recapDay?'':monthHtml)+'<div class="dgrid">'+dayCards+'</div>':'<div class="msg">Aucun collaborateur.</div>');
+}
+
+/* ---------- Filtre par nom (un ou plusieurs) ---------- */
+const inNameSel=e=>!nameSel.length||nameSel.indexOf(e.name)>=0;
+/* Team leaders reconnus par un mot-clé de leur nom (sans accents, sans apostrophes). */
+const TL_KEYS=["masoudan","messaoudene","messouadene","noui","abdoun","ticembal","tissembal","issam","rissam","ben omar","ghofran","sid ahmed"];
+const normN=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/['’\-]/g,"").replace(/\s+/g," ").trim();
+const isTL=e=>{ const n=normN(e.name); return TL_KEYS.some(k=>n.indexOf(k)>=0); };
+let nfOpen=null;   /* "plan" ou "emp" : tableau dont le menu de filtre est ouvert */
+function renderNameFilters(){
+  const panel=$("nfPanel");
+  if(!nfOpen){ panel.style.display="none"; return; }
+  panel.style.display="block";
+  const tl=emps.filter(isTL), ch=emps.filter(e=>!isTL(e));
+  const box=e=>{ const on=nameSel.indexOf(e.name)>=0; return '<label class="chip'+(on?' on':'')+'" style="display:flex;margin:2px 0"><input type="checkbox" data-nf="'+esc(e.name)+'"'+(on?' checked':'')+'> '+esc(e.name)+'</label>'; };
+  panel.innerHTML='<div class="row" style="justify-content:space-between;margin:0 0 4px"><b style="color:var(--navy)">Filtrer les noms</b><button class="sec sm" data-nfall="1">Tout afficher</button></div>'+
+    '<div class="msg" style="font-weight:600;margin-top:6px">Team leaders</div>'+(tl.map(box).join("")||'<span class="msg">Aucun</span>')+
+    '<div class="msg" style="font-weight:600;margin-top:6px">Chargés d\'assistance</div>'+(ch.map(box).join("")||'<span class="msg">Aucun</span>');
+}
+document.addEventListener("click",ev=>{
+  const t=ev.target;
+  if(t.dataset&&t.dataset.nfopen!==undefined){
+    ev.stopPropagation();
+    nfOpen=nfOpen===t.dataset.nfopen?null:t.dataset.nfopen;
+    if(nfOpen){ const r=t.getBoundingClientRect(); const p=$("nfPanel"); p.style.left=(r.left+window.scrollX)+"px"; p.style.top=(r.bottom+window.scrollY+4)+"px"; }
+    renderNameFilters(); return;
+  }
+  if(t.dataset&&t.dataset.nfall!==undefined){ nameSel=[]; renderNameFilters(); refreshAll(); return; }
+  if(nfOpen&&!$("nfPanel").contains(t)){ nfOpen=null; renderNameFilters(); }
+});
+
+/* ---------- PC portables ---------- */
+const todayISO=()=>{ const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
+function renderPC(){
+  const out=pc.affect.filter(a=>!a.rendu);
+  const dispo=[];
+  for(let i=1;i<=pc.total;i++){ if(!out.some(a=>a.pc===i)) dispo.push(i); }
+  $("pcKpis").innerHTML=[["PC au total",pc.total],["Affectés",out.length],["Disponibles",dispo.length]].map(k=>'<div class="kpi"><b>'+k[1]+'</b><span>'+k[0]+'</span></div>').join("");
+  if(document.activeElement!==$("pcTotal")) $("pcTotal").value=pc.total;
+  $("pcSel").innerHTML=dispo.map(i=>'<option value="'+i+'">PC '+i+'</option>').join("")||'<option value="">Aucun PC disponible</option>';
+  $("pcEmp").innerHTML=emps.map(e=>'<option>'+esc(e.name)+'</option>').join("");
+  const rows=pc.affect.map((a,i)=>({a:a,i:i})).sort((x,y)=>x.a.du<y.a.du?1:(x.a.du>y.a.du?-1:0));
+  $("pcBody").innerHTML=rows.map(({a,i})=>{
+    if(pcEdit===i){
+      return '<tr><td class="nm">PC '+a.pc+'</td><td>'+esc(a.emp)+'</td>'+
+        '<td><input type="date" id="pcEdDu" value="'+a.du+'"></td>'+
+        '<td><input type="date" id="pcEdAu" value="'+(a.au||"")+'"></td>'+
+        '<td><input type="date" id="pcEdRe" value="'+(a.rendu||"")+'"></td>'+
+        '<td colspan="2"><button class="sm" data-pcsave="'+i+'">Enregistrer</button> <button class="sec sm" data-pccancel="1">Annuler</button> <button class="del" data-pcd="'+i+'">Supprimer</button></td></tr>';
+    }
+    return '<tr><td class="nm">PC '+a.pc+'</td><td>'+esc(a.emp)+'</td><td>'+fmtD(a.du)+'</td><td>'+(a.au?fmtD(a.au):'—')+'</td><td>'+(a.rendu?fmtD(a.rendu):'—')+'</td>'+
+      '<td><span class="badge '+(a.rendu?'night':'admin')+'">'+(a.rendu?'Restitué':'Affecté')+'</span></td>'+
+      '<td>'+(isAdmin&&!a.rendu?'<button class="sec sm" data-pcr="'+i+'">Restitué</button> ':'')+(isAdmin?'<button class="sec sm" data-pcedit="'+i+'">Modifier</button>':'')+'</td></tr>';
+  }).join("")||'<tr><td colspan="7" class="msg">Aucune affectation.</td></tr>';
+}
+$("pcAdd").addEventListener("click",()=>{
+  const n=+$("pcSel").value, emp=$("pcEmp").value, du=$("pcDu").value, au=$("pcAu").value;
+  if(!n||!emp||!du){ $("pcMsg").className="msg err"; $("pcMsg").textContent="Choisissez un PC, un collaborateur et une date de début."; return; }
+  if(au&&au<du){ $("pcMsg").className="msg err"; $("pcMsg").textContent="La date prévue doit être après la date de début."; return; }
+  pc.affect.push({pc:n,emp:emp,du:du,au:au||"",rendu:""});
+  $("pcDu").value=""; $("pcAu").value=""; $("pcMsg").textContent="";
+  refreshAll();
+});
+$("pcTotal").addEventListener("change",()=>{ pc.total=Math.max(0,parseInt($("pcTotal").value,10)||0); refreshAll(); });
+$("pcBody").addEventListener("click",ev=>{
+  const t=ev.target; if(!isAdmin) return;
+  if(t.dataset.pcr!==undefined){ pc.affect[+t.dataset.pcr].rendu=todayISO(); refreshAll(); }
+  if(t.dataset.pcedit!==undefined){ pcEdit=+t.dataset.pcedit; refreshAll(); }
+  if(t.dataset.pccancel!==undefined){ pcEdit=null; refreshAll(); }
+  if(t.dataset.pcsave!==undefined){
+    const i=+t.dataset.pcsave, du=$("pcEdDu").value, au=$("pcEdAu").value, re=$("pcEdRe").value;
+    if(!du){ alert("La date de début est obligatoire."); return; }
+    if(au&&au<du){ alert("La date prévue doit être après la date de début."); return; }
+    if(re&&re<du){ alert("La date de restitution ne peut pas être avant la date de début."); return; }
+    Object.assign(pc.affect[i],{du:du,au:au,rendu:re});
+    pcEdit=null; refreshAll();
+  }
+  if(t.dataset.pcd!==undefined&&confirm("Supprimer définitivement cette affectation ?")){ pc.affect.splice(+t.dataset.pcd,1); pcEdit=null; refreshAll(); }
+});
+$("toggleSide").addEventListener("click",()=>$("side").classList.toggle("off"));
+
+/* ---------- Récap des OFF ---------- */
+/* Compte les jours OFF de la semaine saisis dans l'onglet Collaborateurs, par équipe. */
+function renderOff(){
+  const LONG=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
+  const order=[6,0,1,2,3,4,5];
+  const c={};
+  emps.forEach(e=>{ e.off.forEach(w=>{ if(!c[w]) c[w]={admin:0,rot:0,night:0}; c[w][e.kind]++; }); });
+  let rows="";
+  order.forEach(w=>{
+    const x=c[w]||{admin:0,rot:0,night:0};
+    rows+='<tr><td class="nm">'+LONG[w]+'</td><td>'+x.admin+'</td><td>'+x.rot+'</td><td><b>'+(x.admin+x.rot)+'</b></td></tr>';
+  });
+  $("offInfo").textContent="Mois : "+MOIS[mon()-1]+" "+yr()+". D'après les jours OFF saisis dans l'onglet Collaborateurs.";
+  $("offBody").innerHTML=rows;
+}
+
+/* ---------- Récupérations des jours fériés ----------
+   Acquis : chaque jour férié du mois où le collaborateur travaille (rotation, night, ou administratif
+   remis au travail à la main). Pris : les jours marqués « Récup » dans le planning du mois. */
+/* Calcule un mois donné sans changer l'affichage : on échange temporairement les données du mois. */
+function withMonth(k,fn){
+  const save={emps:emps,leaves:leaves,holidays:holidays,ovr:ovr,generated:generated,mois:$("mois").value,annee:$("annee").value};
+  const rec=k===curKey?{emps:emps,leaves:leaves,holidays:holidays,ovr:ovr,generated:generated}:months[k];
+  emps=rec.emps||[]; leaves=rec.leaves||[]; holidays=rec.holidays||[]; ovr=rec.ovr||{}; generated=!!rec.generated;
+  $("annee").value=String(+k.slice(0,4)); $("mois").value=String(+k.slice(5,7));
+  try{ return fn(); }
+  finally{
+    emps=save.emps; leaves=save.leaves; holidays=save.holidays; ovr=save.ovr; generated=save.generated;
+    $("mois").value=save.mois; $("annee").value=save.annee;
+  }
+}
+/* Cumul de tous les mois générés : récupérations acquises (fériés travaillés), récup pris, solde. */
+function renderRecup(){
+  const NOT_WORK=/^(OFF|Férié|Congé|Récup|Absent|Maladie|\?)$/;
+  const keys=Object.keys(months).concat([curKey]).filter((v,i,a)=>v&&a.indexOf(v)===i).sort();
+  const tot={};
+  let nbMois=0;
+  keys.forEach(k=>{
+    const rec=k===curKey?{generated:generated}:months[k];
+    if(!rec||!rec.generated) return;
+    nbMois++;
+    withMonth(k,()=>{
+      const hol=holidayMap();
+      const fer=Object.keys(hol).filter(x=>x.slice(0,7)===k).sort();
+      const {days}=blocks();
+      emps.forEach(e=>{
+        const t=tot[e.name]=tot[e.name]||{kind:e.kind,acq:0,pris:0,det:[]};
+        t.kind=e.kind;
+        for(let d=1;d<=days;d++){ if(valueFor(e,d)==="Récup") t.pris++; }
+        fer.forEach(x=>{
+          const d=parseInt(x.slice(8,10),10);
+          const v=valueFor(e,d);
+          if(!NOT_WORK.test(v)){ t.acq++; t.det.push(fmtD(x)+" ("+hol[x]+") : "+v); }
+        });
+      });
+    });
+  });
+  if(!nbMois){ $("recupInfo").textContent="Générez au moins un planning pour calculer les récupérations."; $("recupBody").innerHTML=""; return; }
+  $("recupInfo").textContent="Cumul sur "+nbMois+" mois générés. Les jours récupérés s'additionnent d'un mois à l'autre.";
+  const names=Object.keys(tot);
+  $("recupBody").innerHTML=names.length?names.map(n=>{
+    const t=tot[n];
+    return '<tr><td class="nm">'+esc(n)+'</td><td><span class="badge '+t.kind+'">'+KIND_LBL[t.kind]+'</span></td><td><b>'+t.acq+'</b></td><td class="chips">'+(t.det.length?t.det.map(x=>esc(x)).join("<br>"):'<span class="msg">—</span>')+'</td><td>'+t.pris+'</td><td><b>'+(t.acq-t.pris)+'</b></td></tr>';
+  }).join(""):'<tr><td colspan="6" class="msg">Aucun collaborateur.</td></tr>';
+}
+
+/* Reconstruit les listes de codes (cases, légende, couleurs) à partir des shifts de base + personnalisés. */
+const BASE_LEGEND=LEGEND.slice();
+function applyCustom(){
+  CELL_OPTS.length=0; BASE_CELL_OPTS.forEach(c=>CELL_OPTS.push(c));
+  LEGEND.length=0; BASE_LEGEND.forEach(l=>LEGEND.push(l));
+  customShifts.forEach(c=>{ CELL_OPTS.push(c.code); SHIFT_COL[c.code]=c.color; LEGEND.push([c.code,c.color]); });
+}
+function renderCustomShifts(){
+  $("legend").innerHTML=LEGEND.map(l=>'<span style="background:'+l[1]+'">'+esc(l[0])+'</span>').join("");
+  $("csList").innerHTML=customShifts.length?customShifts.map((c,i)=>'<span class="rc" style="background:'+c.color+'">'+esc(c.code)+' '+(isAdmin?'<button class="del" data-cs="'+i+'">Supprimer</button>':'')+'</span>').join(" "):'<span class="msg">Aucun shift personnalisé.</span>';
+}
+$("csAdd").addEventListener("click",()=>{
+  if(!isAdmin) return;
+  const code=$("csCode").value.trim();
+  if(!code){ $("csMsg").textContent="Saisissez le code du shift."; return; }
+  if(CELL_OPTS.indexOf(code)>=0){ $("csMsg").textContent="Ce code existe déjà."; return; }
+  customShifts.push({code:code,color:$("csColor").value});
+  $("csCode").value=""; $("csMsg").textContent="";
+  applyCustom(); refreshAll(); schedSave();
+});
+$("csList").addEventListener("click",ev=>{
+  const i=ev.target.dataset.cs; if(i===undefined||!isAdmin) return;
+  customShifts.splice(+i,1); applyCustom(); refreshAll(); schedSave();
+});
+function refreshAll(){ renderCustomShifts();
+  if(typeof syncRecapMonth==="function") syncRecapMonth();
+  renderKpis(); renderNameFilters(); renderEmps(); renderLeaves(); renderHolidays(); renderFiltRecap(); renderPlan(); renderRecap(); renderOff(); renderRecup(); renderValid(); renderHist(); renderPC();
+  schedSave();
+}
+function generate(){
+  if(!emps.length){ $("genMsg").className="msg err"; $("genMsg").textContent="Injectez ou ajoutez d'abord des collaborateurs."; return; }
+  generated=true;
+  $("genMsg").className="msg ok";
+  $("genMsg").textContent="Planning généré : "+emps.length+" collaborateur(s), "+MOIS[mon()-1]+" "+yr()+".";
+  refreshAll();
+}
+
+/* ---------- Export Excel ---------- */
+/* Plage à exporter : vide = mois entier ; les dates doivent être dans le mois affiché. */
+function exportRange(){
+  const y=yr(), m=mon(), last=new Date(y,m,0).getDate();
+  let from=1, to=last;
+  const parse=s=>s.split("-").map(Number);
+  if($("expDu").value){ const [yy,mm,dd]=parse($("expDu").value); if(yy!==y||mm!==m) return null; from=dd; }
+  if($("expAu").value){ const [yy,mm,dd]=parse($("expAu").value); if(yy!==y||mm!==m) return null; to=dd; }
+  if(to<from) return null;
+  return {from:from,to:to};
+}
+function exportXlsx(){
+  if(!generated) return;
+  const msg=(c,t)=>{ $("exportMsg").className="msg "+c; $("exportMsg").textContent=t; };
+  const rg=exportRange();
+  if(!rg){ msg("err","Les dates doivent être dans le mois affiché, et « Au » après « Du »."); return; }
+  const from=rg.from, days=rg.to, cols=days-from+1;
+  const hol=holidayMap();
+  const LBL={"Congé":"congé","Récup":"Récupération"};
+  const DAY=["dim.","lun.","mar.","mer.","jeu.","ven.","sam."];
+  const groups=["rot","admin","night"].map(k=>emps.filter(e=>e.kind===k)).filter(g=>g.length);
+  const edge={style:"thin",color:{rgb:"C9D1DE"}};
+  const border={top:edge,bottom:edge,left:edge,right:edge};
+  const hdr={font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:"1F3864"}},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:border};
+  const ws={};
+  const addr=(c,r)=>XLSX.utils.encode_cell({c:c,r:r});
+  let r=0;
+  groups.forEach((g,gi)=>{
+    if(gi>0) r++;
+    ws[addr(0,r)]={t:"s",v:"Employé",s:hdr};
+    for(let d=from;d<=days;d++){
+      const key=iso(yr(),mon(),d);
+      ws[addr(d-from+1,r)]={t:"s",v:DAY[new Date(yr(),mon()-1,d).getDay()]+" "+pad(d)+"/"+pad(mon())+(hol[key]?"\n"+hol[key]:""),s:hdr};
+    }
+    r++;
+    g.forEach(e=>{
+      ws[addr(0,r)]={t:"s",v:e.name,s:{font:{bold:true},border:border}};
+      for(let d=from;d<=days;d++){
+        const v=valueFor(e,d);
+        const c=cellColor(v);
+        ws[addr(d-from+1,r)]={t:"s",v:LBL[v]||v,s:{fill:{fgColor:{rgb:c.length===7?c.slice(1):"FFFFFF"}},alignment:{horizontal:"center"},border:border}};
+      }
+      r++;
+    });
+  });
+  ws["!ref"]=XLSX.utils.encode_range({s:{c:0,r:0},e:{c:cols,r:Math.max(r-1,0)}});
+  ws["!cols"]=[{wch:30}].concat(Array.from({length:cols},()=>({wch:13})));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Planning");
+  const data=XLSX.write(wb,{bookType:"xlsx",type:"array",cellStyles:true});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([data],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download="planning_"+yr()+"-"+pad(mon())+(rg.from>1||rg.to<new Date(yr(),mon(),0).getDate()?"_"+pad(from)+"-"+pad(days):"")+".xlsx";
+  document.body.appendChild(a); a.click(); a.remove();
+  msg("ok","Fichier téléchargé.");
+}
+
+/* ---------- Événements ---------- */
+$("xlsFile").addEventListener("change",importFile);
+$("importBtn").addEventListener("click",()=>{ blockOf={}; importPaste(); });
+$("addEmp").addEventListener("click",addEmp);
+$("newName").addEventListener("keydown",e=>{ if(e.key==="Enter") addEmp(); });
+$("addLv").addEventListener("click",()=>{
+  const emp=$("lvEmp").value, s=$("lvStart").value, e=$("lvEnd").value||s, t=$("lvType").value;
+  if(!emp||!s){ $("lvMsg").className="msg err"; $("lvMsg").textContent="Choisissez un collaborateur et une date de début."; return; }
+  withLog(()=>{ leaves.push({emp:emp,start:s,end:e,type:t}); });
+  $("lvMsg").textContent="";
+  refreshAll();
+});
+$("addHol").addEventListener("click",()=>{
+  const d=$("hDate").value, l=$("hLabel").value.trim();
+  if(!d||!l){ $("hMsg").className="msg err"; $("hMsg").textContent="Indiquez la date et le libellé."; return; }
+  withLog(()=>{ holidays=holidays.filter(h=>h.date!==d).concat([{date:d,label:l}]); });
+  $("hLabel").value=""; $("hMsg").textContent="";
+  refreshAll();
+});
+$("holBody").addEventListener("click",e=>{
+  if(e.target.dataset.hd!==undefined&&isAdmin){ const i=+e.target.dataset.hd; withLog(()=>{ holidays.splice(i,1); }); refreshAll(); }
+});
+$("validBtn").addEventListener("click",validerPlanning);
+$("validInfo").addEventListener("click",ev=>{ if(isAdmin&&ev.target.dataset.vd!==undefined){ validations.splice(+ev.target.dataset.vd,1); refreshAll(); } });
+/* Ajout et suppression de collaborateurs depuis l'onglet Planning (ce mois seulement). */
+$("pAddShift").innerHTML=SHIFT_OPTS.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join("");
+$("pAdd").addEventListener("click",()=>{
+  if(!isAdmin) return;
+  const n=$("pAddName").value.trim(), sh=$("pAddShift").value;
+  if(!n||emps.some(e=>e.name===n)){ $("pMsg").textContent="Nom vide ou déjà présent dans ce mois."; return; }
+  withLog(()=>{ emps.push({name:n,shifts:sh,kind:kindOf(sh),phase:0,off:[]}); });
+  $("pAddName").value=""; $("pMsg").textContent="";
+  refreshAll();
+});
+$("pDel").addEventListener("click",()=>{
+  if(!isAdmin) return;
+  const n=$("pDelSel").value;
+  if(!n) return;
+  if(!confirm("Retirer "+n+" du planning de ce mois ?")) return;
+  withLog(()=>{ emps=emps.filter(e=>e.name!==n); });
+  refreshAll();
+});
+document.getElementById("fullNav").addEventListener("click",ev=>{
+  const t=ev.target.dataset.go; if(!t) return;
+  setPlanFull(false); showTab(t);
+});
+$("genBtn").addEventListener("click",generate);
+const onMonth=()=>{ switchTo(monthKey(yr(),mon())); refreshAll(); };
+$("mois").addEventListener("change",onMonth);
+$("annee").addEventListener("change",onMonth);
+let recapDay=0;   /* filtre d'affichage du récap : 0 = tous les jours (non enregistré) */
+function syncRecapMonth(){
+  const n=new Date(yr(),mon(),0).getDate();
+  if(recapDay>n) recapDay=0;
+  $("rJour").innerHTML='<option value="0">Tous les jours</option>'+Array.from({length:n},(_,i)=>{ const d=i+1; return '<option value="'+d+'">'+JOURS[new Date(yr(),mon()-1,d).getDay()]+' '+pad(d)+'/'+pad(mon())+'</option>'; }).join("");
+  $("rJour").value=String(recapDay);
+}
+$("rJour").addEventListener("change",()=>{ recapDay=+$("rJour").value; refreshAll(); });
+$("exportBtn").addEventListener("click",exportXlsx);
+document.addEventListener("change",ev=>{
+  const t=ev.target;
+  if(!t.dataset||t.dataset.nf===undefined) return;
+  const n=t.dataset.nf;
+  nameSel = t.checked ? nameSel.concat([n]) : nameSel.filter(x=>x!==n);
+  refreshAll();
+});
+document.querySelectorAll(".nfClear").forEach(b=>b.addEventListener("click",()=>{ nameSel=[]; refreshAll(); }));
+$("hMonth").addEventListener("change",renderHist);
+["hEmp","hAvant","hApres","hType"].forEach(id=>$(id).addEventListener("change",renderHist));
+$("histExport").addEventListener("click",exportHist);
+$("filtDays").innerHTML=JOURS.map((j,w)=>'<label class="chip"><input type="checkbox" data-fw="'+w+'"> '+j+'</label>').join("");
+$("filtDays").addEventListener("change",()=>{ filt.days=[...$("filtDays").querySelectorAll("input:checked")].map(x=>+x.dataset.fw); refreshAll(); });
+$("filtMode").addEventListener("change",()=>{ filt.mode=$("filtMode").value; refreshAll(); });
+$("filtReset").addEventListener("click",()=>{ filt={days:[],mode:"any"}; $("filtMode").value="any"; $("filtDays").querySelectorAll("input").forEach(x=>{ x.checked=false; }); refreshAll(); });
+
+$("empBody").addEventListener("change",e=>{
+  if(!isAdmin) return;
+  const t=e.target;
+  if(t.dataset.s!==undefined){ const x=emps[+t.dataset.s]; withLog(()=>{ x.shifts=t.value; x.kind=kindOf(t.value); x.phase=0; }); refreshAll(); }
+  if(t.dataset.w!==undefined){ const x=emps[+t.dataset.i], w=+t.dataset.w; withLog(()=>{ x.off=t.checked?x.off.concat([w]):x.off.filter(v=>v!==w); }); refreshAll(); }
+});
+$("empBody").addEventListener("click",e=>{ if(isAdmin&&e.target.dataset.d!==undefined){ const i=+e.target.dataset.d; withLog(()=>{ emps.splice(i,1); }); refreshAll(); } });
+$("lvBody").addEventListener("click",e=>{ if(isAdmin&&e.target.dataset.l!==undefined){ const i=+e.target.dataset.l; withLog(()=>{ leaves.splice(i,1); }); refreshAll(); } });
+
+$("planTbl").addEventListener("change",ev=>{
+  const t=ev.target;
+  if(t.dataset.k===undefined||!isAdmin) return;
+  const key=ovk(t.dataset.e,+t.dataset.k);
+  withLog(()=>{ if(t.value==="") delete ovr[key]; else ovr[key]=t.value; });
+  refreshAll();
+});
+$("planTbl").addEventListener("mouseover",ev=>{
+  const th=ev.target.closest&&ev.target.closest("th.dh");
+  if(!th) return;
+  const d=+th.dataset.d;
+  const cnt=dayRecap(d);
+  const order=CELL_OPTS.concat(Object.keys(cnt).filter(k=>CELL_OPTS.indexOf(k)<0));
+  const rows=order.filter(k=>cnt[k]).map(k=>'<tr><td>'+esc(k)+'</td><td style="text-align:right;padding-left:12px"><b>'+cnt[k]+'</b></td></tr>').join("");
+  const tip=$("tip");
+  tip.innerHTML='<div style="font-weight:600;color:#1F3864;margin-bottom:4px">'+esc(th.textContent)+'</div><table>'+rows+'</table>';
+  const r=th.getBoundingClientRect();
+  tip.style.display="block";
+  tip.style.left=r.left+"px";
+  tip.style.top=(r.bottom+4)+"px";
+});
+$("planTbl").addEventListener("mouseout",ev=>{
+  const th=ev.target.closest&&ev.target.closest("th.dh");
+  if(th) $("tip").style.display="none";
+});
+
+$("newShift").innerHTML=SHIFT_OPTS.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join("");
+$("legend").innerHTML=LEGEND.map(l=>'<span style="background:'+l[1]+'">'+l[0]+'</span>').join("");
+refreshAll();
+</script>
+</body>
+</html>
